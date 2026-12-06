@@ -494,6 +494,7 @@ pub(crate) fn env_dirs() -> SystemDirs {
     }
 }
 
+#[cfg(desktop)]
 pub(crate) fn system_dirs<R: Runtime>(app: &AppHandle<R>) -> SystemDirs {
     let path = app.path();
     let mut dirs = env_dirs();
@@ -652,6 +653,7 @@ pub async fn download_dir_pick(
 }
 
 /// 把上次更改前的原地址中的全部内容移动到当前默认保存地址，移空后删除原目录本身（系统已知文件夹除外）
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn download_dir_migrate(
     app: AppHandle,

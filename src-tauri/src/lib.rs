@@ -106,6 +106,7 @@ pub fn run() {
             files::download_dir_use,
             #[cfg(desktop)]
             files::download_dir_open,
+            #[cfg(desktop)]
             files::download_dir_migrate,
             http::http_send,
             http::http_read,
