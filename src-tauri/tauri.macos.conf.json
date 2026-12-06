@@ -1,0 +1,14 @@
+{
+  "app": {
+    "windows": [{
+      "label": "main", "create": false, "title": "APIOAI-ART",
+      "width": 1280, "height": 820, "minWidth": 640, "minHeight": 480,
+      "center": true, "decorations": true, "dragDropEnabled": false
+    }]
+  },
+  "bundle": {
+    "targets": ["dmg"],
+    "icon": ["icons/icon.icns"],
+    "macOS": { "minimumSystemVersion": "14.0", "signingIdentity": "-" }
+  }
+}

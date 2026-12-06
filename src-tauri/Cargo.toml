@@ -1,0 +1,73 @@
+[package]
+name = "apioai-art"
+version = "1.1.0"
+description = "APIOAI-ART"
+license-file = "../LICENSE"
+publish = false
+edition = "2021"
+
+default-run = "APIOAI-ART"
+
+[[bin]]
+name = "APIOAI-ART"
+path = "src/main.rs"
+
+[lib]
+name = "apioai_art_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["devtools"] }
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-deep-link = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-log = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+log = "0.4"
+# 使用系统证书库和系统代理，在启动时安装 ring。
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+rusqlite = { version = "0.40", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+percent-encoding = "2"
+sha2 = "0.10"
+tempfile = "3"
+# 版本与 tauri 内部使用的 tokio 一致，用于 block_in_place和 HTTP 请求取消
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "macros", "net", "io-util", "time"] }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri-plugin-window-state = "2"
+
+[target.'cfg(target_os = "android")'.dependencies]
+tauri-plugin-fs = "2"
+jni = "0.22"
+rustls-platform-verifier = "0.7"
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"
+# 迁移默认保存地址：不替换已有目标的 MoveFileExW、保留修改时间与属性的 CopyFileExW；
+# 更改数据目录：等待旧进程退出、启动时的迁移进度框（TaskDialog）、判断安装目录是否在 U 盘等可移动设备上
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Storage_FileSystem",
+  "Win32_System_IO",
+  "Win32_System_Ioctl",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Pipes",
+  "Win32_System_Threading",
+  "Win32_UI_Controls",
+  "Win32_UI_HiDpi",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.dev.package."*"]
+# 第三方依赖只保留行号（调用栈仍完整），减小调试构建的体积；需要调试某个依赖时临时给它单独设 debug = true
+debug = "line-tables-only"

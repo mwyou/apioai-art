@@ -1,0 +1,520 @@
+// ===== 设置 =====
+
+export const REASONING_EFFORT_VALUES = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+export type ReasoningEffort = typeof REASONING_EFFORT_VALUES[number]
+export const ZIP_DOWNLOAD_ROUTE_VALUES = [
+  'task-selection',
+  'favorite-collection-selection',
+  'image-context-menu-all',
+  'task-detail-all',
+  'task-detail-partial',
+] as const
+export type ZipDownloadRoute = typeof ZIP_DOWNLOAD_ROUTE_VALUES[number]
+export const DEFAULT_ZIP_DOWNLOAD_ROUTES: ZipDownloadRoute[] = ['task-selection', 'favorite-collection-selection']
+export type BuiltInApiProvider = 'openai' | 'google' | 'xai' | 'bytedance' | 'sb2api-async' | 'fal'
+export type ApiProvider = BuiltInApiProvider | string
+export type CustomProviderTemplate = 'http-image'
+export const DEFAULT_STREAM_PARTIAL_IMAGES = 1
+/** 未配置更低模型限制时的应用参考图数量上限 */
+export const MAX_INPUT_IMAGES = 16
+
+export type CustomProviderRequestMethod = 'GET' | 'POST'
+export type CustomProviderContentType = 'json' | 'multipart'
+export type CustomProviderFileSource = 'inputImages' | 'mask'
+
+export interface CustomProviderFileMapping {
+  field: string
+  source: CustomProviderFileSource
+  array?: boolean
+}
+
+export interface CustomProviderResultMapping {
+  imageUrlPaths?: string[]
+  b64JsonPaths?: string[]
+}
+
+export interface CustomProviderSubmitMapping {
+  path: string
+  method?: CustomProviderRequestMethod
+  contentType?: CustomProviderContentType
+  query?: Record<string, string>
+  body?: Record<string, unknown>
+  omitValues?: Record<string, Array<string | number | boolean>>
+  files?: CustomProviderFileMapping[]
+  taskIdPath?: string
+  result?: CustomProviderResultMapping
+}
+
+export interface CustomProviderPollMapping {
+  path: string
+  method?: CustomProviderRequestMethod
+  query?: Record<string, string>
+  intervalSeconds?: number
+  statusPath: string
+  successValues: string[]
+  failureValues: string[]
+  errorPath?: string
+  result: CustomProviderResultMapping
+}
+
+export type CustomProviderImageSize = { mode: 'pixels' } | {
+  mode: 'aspect-ratio'
+  ratios: string[]
+  resolutions: string[]
+}
+
+export interface CustomProviderDefinition {
+  id: string
+  name: string
+  template?: CustomProviderTemplate
+  imageSize?: CustomProviderImageSize
+  submit: CustomProviderSubmitMapping
+  editSubmit?: CustomProviderSubmitMapping
+  poll?: CustomProviderPollMapping
+  /** 按顺序匹配模型 ID，支持 * 通配符；匹配后使用整套接口映射 */
+  modelOverrides?: Array<{
+    models: string[]
+    imageSize?: CustomProviderImageSize
+    submit: CustomProviderSubmitMapping
+    editSubmit?: CustomProviderSubmitMapping
+    poll?: CustomProviderPollMapping
+  }>
+}
+
+export type SvgMode = 'reference' | 'prompt' | 'native'
+
+export interface ApiProfile {
+  id: string
+  /** 当前部署指定的默认预置配置。 */
+  isDefault?: boolean
+  name: string
+  /** 预置配置的 Markdown 说明。 */
+  description?: string
+  provider: ApiProvider
+  baseUrl: string
+  apiKey: string
+  /** 模型 ID 列表，多个模型以 `, ` 分隔 */
+  model: string
+  /** 首页选中的模型；不在列表中时回退到第一个 */
+  selectedModel?: string
+  timeout: number
+  codexCli: boolean
+  apiProxy: boolean
+  responseFormatB64Json?: boolean
+  streamImages?: boolean
+  streamPartialImages?: number
+  transparentBackgroundMethod: 'api' | 'local'
+  svgMode?: SvgMode
+  /** 生成 SVG 时负责编写 SVG 的文本模型 */
+  svgModel?: string
+  svgSeparateConnection?: boolean
+  svgBaseUrl?: string
+  svgApiKey?: string
+  svgReasoningEffort?: ReasoningEffort
+  providerDrafts?: Partial<Record<ApiProvider, Partial<Pick<ApiProfile, 'baseUrl' | 'model' | 'codexCli' | 'apiProxy' | 'responseFormatB64Json' | 'streamImages' | 'streamPartialImages' | 'transparentBackgroundMethod'>>>>
+}
+
+export interface PresetConfig {
+  customProviders: CustomProviderDefinition[]
+  profiles: ApiProfile[]
+}
+
+/** 参考图预览中“编辑图片”按钮的默认行为 */
+export type ReferenceImageEditAction = 'ask' | 'sketch' | 'mask'
+
+/** 仅客户端：下载和导出时每次询问保存位置，还是直接保存到默认保存地址 */
+export type SaveLocationMode = 'ask' | 'default'
+
+/** 重试任务时新建任务，还是覆盖原任务 */
+export type RetryMode = 'new' | 'overwriteFailed' | 'overwriteAll'
+
+/** 字体选择：default 表示使用部署默认（VITE_DEFAULT_UI_FONT / VITE_DEFAULT_MONO_FONT）；builtin 为内置字体，加载来源由 VITE_BUILTIN_FONT_SOURCE 决定 */
+export type FontMode = 'default' | 'builtin' | 'system' | 'custom'
+export type ColorMode = 'system' | 'light' | 'dark'
+
+/** 打开画板的请求：baseImageSrc 为空时是空白画板，replaceImageId 表示完成后替换该参考图 */
+export interface SketchBoardRequest {
+  baseImageSrc: string | null
+  replaceImageId?: string
+}
+
+/** 正在进行的批量提交进度 */
+export interface BatchProgress {
+  total: number
+  started: number
+  finished: number
+}
+
+/** 批量提交模式：排队逐条执行，或按并发数同时执行 */
+export type BatchPromptMode = 'queue' | 'concurrent'
+
+export interface AgentApiConfig {
+  baseUrl: string
+  apiKey: string
+  textModel: string
+  /** 留空时通过 Agent 的接口生图。 */
+  imageProfileId: string
+  imageModel: string
+  /** 为选中的已保存渠道单独记住的生图模型。 */
+  channelModel: string
+}
+
+export interface AppSettings {
+  uiLanguage: 'zh-CN' | 'en'
+  agentApi: AgentApiConfig
+  customProviders: CustomProviderDefinition[]
+  providerOrder?: string[]
+  clearInputAfterSubmit: boolean
+  persistInputOnRestart: boolean
+  reuseTaskApiProfileTemporarily: boolean
+  alwaysShowRetryButton: boolean
+  /** 在收藏夹页新建的任务自动加入当前收藏夹 */
+  saveTasksToActiveFavoriteCollection: boolean
+  retryMode: RetryMode
+  allowPromptRewrite: boolean
+  imagePromptHints: boolean
+  taskCompletionNotification: boolean
+  /** 启动时检查 GitHub 上的新版本 */
+  autoCheckUpdate: boolean
+  /** 仅客户端：把警告和错误写入日志文件 */
+  writeLogFile: boolean
+  enterSubmit: boolean
+  /** 切换隐私模式的快捷键，如 Ctrl+Shift+H；空字符串表示禁用 */
+  privacyModeShortcut: string
+  colorMode: ColorMode
+  uiFont: FontMode
+  /** uiFont 为 custom 时使用的本机字体名称 */
+  uiFontName: string
+  monoFont: FontMode
+  /** monoFont 为 custom 时使用的本机字体名称 */
+  monoFontName: string
+  /** 偏好设置：是否在首页提供多提示词批量提交 */
+  showBatchPrompt: boolean
+  /** 多提示词批量提交，提示词之间空两行分隔 */
+  batchPromptEnabled: boolean
+  batchPromptMode: BatchPromptMode
+  /** 并发模式下是否限制并发数（默认开启），关闭时全部同时提交 */
+  batchPromptConcurrencyLimited: boolean
+  batchPromptConcurrency: number
+  referenceImageEditAction: ReferenceImageEditAction
+  zipDownloadRoutes: ZipDownloadRoute[]
+  /** 仅客户端：默认保存地址本身由 Rust 侧保存，不在设置中 */
+  saveLocationMode: SaveLocationMode
+  profiles: ApiProfile[]
+  activeProfileId: string
+}
+
+// ===== 任务参数 =====
+
+export const OUTPUT_FORMATS = ['png', 'jpeg', 'webp', 'svg', 'gif'] as const
+export const IMAGE_COMPLEXITIES = ['auto', 'low', 'medium', 'high'] as const
+export const GIF_FRAME_COUNT_RANGE = { min: 2, max: 16 }
+export const GIF_FRAME_DURATION_RANGE = { min: 20, max: 2000 }
+
+/** 参数面板中不可选的项及原因，undefined 表示可选 */
+export interface ParamDisabledReasons {
+  outputFormat?: string
+  moderation?: string
+  complexity?: string
+  gif?: string
+  svg?: string
+  autoQuality?: string
+  extendedQuality?: string
+  autoSize?: string
+}
+
+export interface TaskParams {
+  size: string
+  aspect_ratio?: string
+  resolution?: string
+  google_search?: boolean
+  image_search?: boolean
+  thinking_level?: 'auto' | 'minimal' | 'low' | 'medium' | 'high'
+  quality: 'auto' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+  /** auto 表示不发送，由模型使用默认值 */
+  complexity: typeof IMAGE_COMPLEXITIES[number]
+  output_format: typeof OUTPUT_FORMATS[number]
+  output_compression: number | null
+  moderation: 'auto' | 'low'
+  n: number
+  transparent_output: boolean
+  background?: 'auto' | 'transparent' | 'opaque'
+  watermark?: boolean
+  /** 仅 GIF 输出 */
+  frame_count: number
+  frame_duration_ms: number
+}
+
+export interface ImageParameterControl {
+  type: 'string' | 'enum' | 'boolean' | 'integer'
+  visible: boolean
+  disabledReason?: string
+  options?: Array<{ label: string; value: string; disabledReason?: string }>
+  min?: number
+  max?: number
+  nullable?: boolean
+  hint?: string
+}
+
+export const DEFAULT_PARAMS: TaskParams = {
+  size: 'auto',
+  quality: 'auto',
+  complexity: 'auto',
+  output_format: 'png',
+  output_compression: null,
+  moderation: 'auto',
+  n: 1,
+  transparent_output: false,
+  background: 'auto',
+  frame_count: 9,
+  frame_duration_ms: 200,
+}
+
+// ===== 输入图片（UI 层面） =====
+
+export interface InputImage {
+  /** IndexedDB image store 的 id（SHA-256 hash） */
+  id: string
+  /** data URL，用于预览 */
+  dataUrl: string
+  /** 草图板画在这张图上的透明标注层（image store id），尺寸与原图一致 */
+  markupImageId?: string
+}
+
+/** 参考图上的评论标注，x / y 为相对原图宽高的比例（0~1） */
+export interface ImageComment {
+  x: number
+  y: number
+  text: string
+}
+
+export interface MaskDraft {
+  targetImageId: string
+  maskDataUrl: string
+  updatedAt: number
+}
+
+export interface InputDraft {
+  prompt: string
+  inputImages: InputImage[]
+  maskDraft: MaskDraft | null
+  maskEditorImageId: string | null
+}
+
+// ===== 任务记录 =====
+
+export type TaskStatus = 'running' | 'done' | 'error'
+
+export interface ImageSearchGrounding {
+  renderedContent?: string
+  sources: Array<{ uri: string; title: string; imageUri?: string; domain?: string }>
+}
+
+export interface TaskRecord {
+  searchGrounding?: ImageSearchGrounding[]
+  /** 请求中附加的图像生成和搜索提示词 */
+  promptHints?: { prefix: string; suffix: string }
+  id: string
+  prompt: string
+  params: TaskParams
+  /** 请求配置支持的可选参数，用于展示默认值 */
+  paramSupport?: { thinking: boolean; complexity: boolean }
+  /** 生成时使用的 Provider 类型 */
+  apiProvider?: ApiProvider
+  /** 生成时使用的 API 配置 ID */
+  apiProfileId?: string
+  agentImageSource?: 'agent' | 'channel'
+  /** 生成时使用的 Provider 名称 */
+  apiProfileName?: string
+  /** 生成时使用的模型 ID */
+  apiModel?: string
+  /** 提交 SVG 任务时选用的生成方式 */
+  svgMode?: SvgMode
+  /** fal.ai 队列请求 ID，用于连接断开后的结果恢复 */
+  falRequestId?: string
+  /** fal.ai 队列 endpoint，用于连接断开后的状态和结果查询 */
+  falEndpoint?: string
+  /** fal.ai 任务连接断开后是否等待自动恢复 */
+  falRecoverable?: boolean
+  /** 自定义异步服务商任务 ID，用于重启后继续查询结果 */
+  customTaskId?: string
+  /** 自定义异步任务是否等待自动恢复 */
+  customRecoverable?: boolean
+  /** API 返回的实际生效参数，用于标记与请求值不一致的情况 */
+  actualParams?: Partial<TaskParams>
+  /** 输出图片对应的实际生效参数，key 为 outputImages 中的图片 id */
+  actualParamsByImage?: Record<string, Partial<TaskParams>>
+  /** 输出图片对应的 API 改写提示词，key 为 outputImages 中的图片 id */
+  revisedPromptByImage?: Record<string, string>
+  /** 是否启用透明背景后处理 */
+  transparentOutput?: boolean
+  /** 实际发送给 API 的透明背景辅助提示词 */
+  transparentPrompt?: string
+  /** 透明背景后处理前的原始输出图片 id，顺序对应 outputImages */
+  transparentOriginalImages?: string[]
+  /** 输入图片的 image store id 列表 */
+  inputImageIds: string[]
+  maskTargetImageId?: string | null
+  maskImageId?: string | null
+  /** 随第一张参考图发送的 markup 标注层 image store id */
+  markupImageId?: string | null
+  /** 输出图片的 image store id 列表 */
+  outputImages: string[]
+  /** 并发多图中失败的输出槽位，requestIndex 为从 0 开始的请求序号 */
+  outputErrors?: Array<{ requestIndex: number; error: string }>
+  /** SVG 编写时实际使用的底图 ID，按输出槽位排列。未生成底图的槽位为空字符串。 */
+  svgReferenceImages?: string[]
+  /** 流式生成的中间步骤图片 id 列表，仅失败时保留供排查/下载 */
+  streamPartialImageIds?: string[]
+  /** API 返回的原始图片 HTTP URL（非 base64 时记录） */
+  rawImageUrls?: string[]
+  /** 发生解析错误时的原始响应 JSON */
+  rawResponsePayload?: string
+  status: TaskStatus
+  error: string | null
+  createdAt: number
+  /** 本次生成开始时间，重试时不改变原始创建时间 */
+  startedAt?: number
+  finishedAt: number | null
+  /** 总耗时毫秒 */
+  elapsed: number | null
+  /** 是否收藏 */
+  isFavorite?: boolean
+  /** 所属收藏夹 ID 列表 */
+  favoriteCollectionIds?: string[]
+}
+
+export interface FavoriteCollection {
+  id: string
+  name: string
+  createdAt: number
+  updatedAt: number
+}
+
+export interface AgentTurn {
+  id: string
+  prompt: string
+  reply: string
+  inputImageIds: string[]
+  taskIds: string[]
+  status: 'running' | 'done' | 'error' | 'stopped'
+  error?: string
+}
+
+export interface AgentChat {
+  id: string
+  title: string
+  updatedAt: number
+  turns: AgentTurn[]
+}
+
+export type LightboxContext = { type: 'input' } | {
+  type: 'history'
+  maskTargetImageId?: string | null
+  maskImageId?: string | null
+}
+
+// ===== IndexedDB 存储的图片 =====
+
+export interface StoredImage {
+  id: string
+  dataUrl: string
+  /** 图片首次存储时间（ms） */
+  createdAt?: number
+  /** 图片来源：用户上传 / API 生成 / 遮罩 */
+  source?: 'upload' | 'generated' | 'mask'
+  /** 原图宽度 */
+  width?: number
+  /** 原图高度 */
+  height?: number
+}
+
+export interface StoredImageThumbnail {
+  id: string
+  /** 列表缩略图，用于避免卡片页解码完整 4K 原图 */
+  thumbnailDataUrl: string
+  /** 原图宽度 */
+  width?: number
+  /** 原图高度 */
+  height?: number
+  /** 缩略图生成参数版本 */
+  thumbnailVersion?: number
+}
+
+// ===== API 响应 =====
+
+export interface ImageResponseItem {
+  b64_json?: string
+  url?: string
+  revised_prompt?: string
+  size?: string
+  quality?: string
+  output_format?: string
+  output_compression?: number
+  moderation?: string
+}
+
+export interface ImageApiResponse {
+  data: ImageResponseItem[]
+  size?: string
+  quality?: string
+  output_format?: string
+  output_compression?: number
+  moderation?: string
+  n?: number
+}
+
+export interface FalImageFile {
+  url?: string
+  content_type?: string
+  file_name?: string
+  width?: number
+  height?: number
+  b64_json?: string
+  base64?: string
+  data?: string
+}
+
+export interface FalApiResponse {
+  grounding_metadata?: unknown[]
+  images?: FalImageFile[]
+  image?: FalImageFile | string
+  url?: string
+  seed?: number
+}
+
+// ===== 导出数据 =====
+
+/** ZIP manifest.json 格式 */
+export interface ExportData {
+  format: 'apioai-art'
+  version: 1
+  exportedAt: string
+  backupPart?: {
+    id: string
+    index: number
+    total: number
+  }
+  settings?: Omit<AppSettings, 'customProviders'> & { customProviders?: CustomProviderDefinition[] }
+  tasks?: TaskRecord[]
+  agentChats?: AgentChat[]
+  favoriteCollections?: FavoriteCollection[]
+  defaultFavoriteCollectionId?: string | null
+  /** imageId → 图片信息 */
+  imageFiles?: Record<string, {
+    path: string
+    createdAt?: number
+    source?: 'upload' | 'generated' | 'mask'
+    width?: number
+    height?: number
+    /** 通过链接添加时的原链接 */
+    sourceUrl?: string
+  }>
+  /** imageId → 缩略图信息 */
+  thumbnailFiles?: Record<string, {
+    path: string
+    width?: number
+    height?: number
+    thumbnailVersion?: number
+  }>
+}

@@ -1,0 +1,6 @@
+{
+  "app": {
+    "windows": [{ "label": "main", "create": false, "title": "APIOAI-ART", "dragDropEnabled": false }]
+  },
+  "bundle": { "android": { "minSdkVersion": 24 } }
+}

@@ -1,0 +1,37 @@
+import type { AgentChat, InputImage, TaskRecord } from '../types'
+import { getPrivacySnapshotImageIds, type PrivacyModeState } from './privacyMode'
+
+type ImageReferenceState = {
+  tasks: TaskRecord[]
+  inputImages: InputImage[]
+  privacyMode: PrivacyModeState | null
+  agentChats?: AgentChat[]
+}
+
+export function addTaskReferencedImageIds(ids: Set<string>, task: TaskRecord) {
+  for (const id of [
+    ...task.inputImageIds,
+    ...task.outputImages,
+    ...task.transparentOriginalImages ?? [],
+    ...task.svgReferenceImages ?? [],
+    ...task.streamPartialImageIds ?? [],
+    task.maskTargetImageId,
+    task.maskImageId,
+    task.markupImageId,
+  ]) {
+    if (id) ids.add(id)
+  }
+}
+
+export function getReferencedImageIds(state: ImageReferenceState) {
+  const ids = new Set(getPrivacySnapshotImageIds(state.privacyMode))
+  for (const task of state.tasks) addTaskReferencedImageIds(ids, task)
+  for (const chat of state.agentChats ?? []) for (const turn of chat.turns) {
+    for (const id of turn.inputImageIds) ids.add(id)
+  }
+  for (const img of state.inputImages) {
+    ids.add(img.id)
+    if (img.markupImageId) ids.add(img.markupImageId)
+  }
+  return ids
+}

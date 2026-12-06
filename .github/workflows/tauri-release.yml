@@ -1,0 +1,165 @@
+name: Publish APIOAI-ART
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apioai-art-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          version=$(jq -r .version package.json)
+          test "v$version" = "${GITHUB_REF_NAME}" || test "$GITHUB_REF" = "refs/heads/main"
+          grep -Fx "version = \"$version\"" src-tauri/Cargo.toml
+          grep -F "## v$version（" RELEASE.md
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            targets: x86_64-pc-windows-msvc
+            args: --bundles nsis
+          - os: macos-latest
+            platform: macos
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+            args: --target universal-apple-darwin --bundles dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          shared-key: ${{ matrix.platform }}
+      - run: npm ci
+      - run: npm run tauri:build -- ${{ matrix.args }} -- --locked
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $folder = New-Item -ItemType Directory -Path packages
+          $stage = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'portable')
+          Copy-Item -LiteralPath 'src-tauri/target/release/APIOAI-ART.exe','LICENSE','third-party-licenses' -Destination $stage -Recurse
+          Copy-Item -Path 'src-tauri/target/release/bundle/nsis/*-setup.exe' -Destination (Join-Path $folder 'APIOAI-ART-Windows-x64-Setup.exe')
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath (Join-Path $folder 'APIOAI-ART-Windows-x64-Portable.zip')
+      - if: runner.os == 'macOS'
+        run: |
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle
+          app="$bundle/macos/APIOAI-ART.app"
+          binary=$(defaults read "$PWD/$app/Contents/Info" CFBundleExecutable)
+          lipo "$app/Contents/MacOS/$binary" -verify_arch arm64 x86_64
+          codesign --verify --deep --strict "$app"
+          mkdir -p packages
+          cp "$bundle"/dmg/*.dmg packages/APIOAI-ART-macOS-Universal.dmg
+          hdiutil verify packages/APIOAI-ART-macOS-Universal.dmg
+          open -n "$app"
+          for i in {1..30}; do
+            if test -f "$HOME/Library/Application Support/com.apioai.art/art-data/data.db"; then break; fi
+            sleep 2
+          done
+          db="$HOME/Library/Application Support/com.apioai.art/art-data/data.db"
+          test "$(sqlite3 "$db" 'pragma integrity_check')" = ok
+          test "$(sqlite3 "$db" "select count(*) from sqlite_master where name='images'")" = 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}
+          path: packages/*
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK and NDK
+        run: |
+          sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.2.12479018'
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          shared-key: android
+      - run: npm ci
+      - run: npm run android:build -- --target aarch64 x86_64
+      - name: Sign and verify APK
+        env:
+          APIOAI_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          APIOAI_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -eu
+          signer="$ANDROID_HOME/build-tools/37.0.0"
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release-unsigned.apk' -print -quit)
+          test -f "$apk"
+          umask 077
+          key="$RUNNER_TEMP/apioai-release.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$APIOAI_KEYSTORE" | base64 --decode > "$key"
+          mkdir -p packages
+          out=packages/APIOAI-ART-Android.apk
+          "$signer/zipalign" -P 16 -f 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$signer/apksigner" sign --ks "$key" --ks-key-alias apioai-art --ks-pass env:APIOAI_PASSWORD --v4-signing-enabled false --out "$out" "$RUNNER_TEMP/aligned.apk"
+          "$signer/apksigner" verify --verbose --print-certs "$out"
+          "$signer/zipalign" -P 16 -c 4 "$out"
+          for arch in arm64-v8a x86_64; do unzip -l "$out" "lib/$arch/libapioai_art_lib.so"; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: packages/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [version, desktop, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publish the verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          files=(APIOAI-ART-Windows-x64-Setup.exe APIOAI-ART-Windows-x64-Portable.zip APIOAI-ART-macOS-Universal.dmg APIOAI-ART-Android.apk)
+          (cd packages && sha256sum "${files[@]}" > SHA256SUMS.txt)
+          gh release create "$TAG" packages/* --target "$GITHUB_SHA" --title "APIOAI-ART $TAG" --notes-file RELEASE.md --latest

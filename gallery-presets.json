@@ -1,0 +1,21 @@
+{
+  "profiles": [
+    {
+      "id": "apioai-direct",
+      "name": "APIOAI 直连（推荐）",
+      "provider": "openai",
+      "baseUrl": "https://direct.apioai.com",
+      "svgMode": "native",
+      "model": "",
+      "isDefault": true
+    },
+    {
+      "id": "apioai-standard",
+      "name": "APIOAI 标准",
+      "provider": "openai",
+      "baseUrl": "https://api.apioai.com",
+      "svgMode": "native",
+      "model": ""
+    }
+  ]
+}

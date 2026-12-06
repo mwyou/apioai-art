@@ -1,0 +1,18 @@
+APIOAI-ART
+
+Copyright (c) 2026 APIOAI-ART contributors.
+
+Original code and modifications contributed specifically to APIOAI-ART are
+licensed under the PolyForm Noncommercial License 1.0.0. This includes
+the source and these contributions as distributed in application binaries.
+The full terms are in third-party-licenses/PolyForm-Noncommercial-1.0.0.txt.
+Commercial use of these contributions requires separate permission.
+
+Code inherited from GPT Image Playground is copyright (c) 2026 CookSleep
+and is licensed under the MIT License. Its full notice and terms are in
+third-party-licenses/GPT-Image-Playground-MIT.txt. The upstream baseline
+for this edition is CookSleep/gpt_image_playground at commit
+adedf2a3707d066fbb1fcf53045ba763ceb9106a.
+
+Third-party libraries, fonts, and other materials retain their respective
+licenses. See third-party-licenses/ and src/assets/third-party-notices.txt.

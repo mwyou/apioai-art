@@ -1,0 +1,14 @@
+node_modules
+dist
+.git
+.gitignore
+*.md
+Dockerfile
+.dockerignore
+.env.local
+.env.*.local
+src-tauri/art-dev-data/
+src-tauri/canvas-dev-data/
+src-tauri/canvas-data/
+src-tauri/art-data/
+src-tauri/target/

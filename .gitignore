@@ -1,0 +1,22 @@
+node_modules/
+*.keystore
+*.jks
+*.p12
+art-data/
+art-dev-data/
+downloads/
+dist/
+dev-proxy.config.json
+.wrangler/
+.env.local
+.env.*.local
+.claude/
+src-tauri/target/
+src-tauri/gen/schemas/
+src-tauri/art-dev-data/
+src-tauri/canvas-dev-data/
+# 开发版更改数据目录时写入的指向文件和迁移标记
+src-tauri/canvas-data-dir*
+src-tauri/ui-language
+src-tauri/ui-language.tmp
+src-tauri/dev-downloads/
