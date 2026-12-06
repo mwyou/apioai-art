@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: apioai-art-release
+  group: apioai-art-release-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -146,7 +146,13 @@ jobs:
           "$signer/apksigner" sign --ks "$key" --ks-key-alias apioai-art --ks-pass env:APIOAI_PASSWORD --v4-signing-enabled false --out "$out" "$RUNNER_TEMP/aligned.apk"
           "$signer/apksigner" verify --verbose --print-certs "$out"
           "$signer/zipalign" -P 16 -c 4 "$out"
-          for arch in arm64-v8a x86_64; do unzip -l "$out" "lib/$arch/libapioai_art_lib.so"; done
+          for arch in arm64-v8a x86_64; do
+            so="$RUNNER_TEMP/$arch.so"
+            unzip -p "$out" "lib/$arch/libapioai_art_lib.so" > "$so"
+            readelf -lW "$so" | awk '$1 == "LOAD" {print $NF}' > "$so.alignments"
+            test -s "$so.alignments"
+            while read -r alignment; do (( alignment >= 16384 )); done < "$so.alignments"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: android
@@ -179,6 +185,7 @@ jobs:
   publish:
     needs: [version, desktop, android-smoke]
     runs-on: ubuntu-latest
+    concurrency: apioai-art-publish-${{ needs.version.outputs.tag }}
     permissions:
       contents: write
     steps:

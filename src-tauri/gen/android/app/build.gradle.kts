@@ -70,8 +70,8 @@ rust {
 }
 
 dependencies {
-    // Maven companion of rustls-platform-verifier-android in Cargo.lock.
-    implementation("rustls:rustls-platform-verifier:0.2.0")
+    // Kotlin 证书校验组件的版本与 Cargo.lock 中的 rustls-platform-verifier-android 一致。
+    implementation("org.rustls:rustls-platform-verifier:0.2.0")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.10.1")
