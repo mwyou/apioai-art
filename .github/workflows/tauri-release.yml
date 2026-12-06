@@ -55,6 +55,7 @@ jobs:
         with:
           workspaces: src-tauri -> target
           shared-key: ${{ matrix.platform }}
+          cache-on-failure: true
       - run: npm ci
       - run: npm run tauri:build -- ${{ matrix.args }} -- --locked
       - if: runner.os == 'Windows'
@@ -67,22 +68,30 @@ jobs:
           Compress-Archive -Path (Join-Path $stage '*') -DestinationPath (Join-Path $folder 'APIOAI-ART-Windows-x64-Portable.zip')
       - if: runner.os == 'macOS'
         run: |
-          bundle=src-tauri/target/universal-apple-darwin/release/bundle
-          app="$bundle/macos/APIOAI-ART.app"
-          binary=$(defaults read "$PWD/$app/Contents/Info" CFBundleExecutable)
+          mkdir -p packages
+          dmg=packages/APIOAI-ART-macOS-Universal.dmg
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg "$dmg"
+          hdiutil verify "$dmg"
+          mount="$RUNNER_TEMP/art-volume"
+          mkdir "$mount"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$dmg"
+          app="$RUNNER_TEMP/APIOAI-ART.app"
+          ditto "$mount/APIOAI-ART.app" "$app"
+          hdiutil detach "$mount"
+          binary=$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")
           lipo "$app/Contents/MacOS/$binary" -verify_arch arm64 x86_64
           codesign --verify --deep --strict "$app"
-          mkdir -p packages
-          cp "$bundle"/dmg/*.dmg packages/APIOAI-ART-macOS-Universal.dmg
-          hdiutil verify packages/APIOAI-ART-macOS-Universal.dmg
-          open -n "$app"
+          "$app/Contents/MacOS/$binary" >"$RUNNER_TEMP/art-start.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          db="$HOME/Library/Application Support/com.apioai.art/art-data/data.db"
           for i in {1..30}; do
-            if test -f "$HOME/Library/Application Support/com.apioai.art/art-data/data.db"; then break; fi
+            kill -0 "$pid" || { cat "$RUNNER_TEMP/art-start.log"; exit 1; }
+            if test -f "$db" && test "$(sqlite3 -readonly "$db" "select count(*) from sqlite_master where name='images'")" = 1; then break; fi
             sleep 2
           done
-          db="$HOME/Library/Application Support/com.apioai.art/art-data/data.db"
-          test "$(sqlite3 "$db" 'pragma integrity_check')" = ok
-          test "$(sqlite3 "$db" "select count(*) from sqlite_master where name='images'")" = 1
+          test "$(sqlite3 -readonly "$db" 'pragma integrity_check')" = ok
+          test "$(sqlite3 -readonly "$db" "select count(*) from sqlite_master where name='images'")" = 1
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}
@@ -115,6 +124,7 @@ jobs:
         with:
           workspaces: src-tauri -> target
           shared-key: android
+          cache-on-failure: true
       - run: npm ci
       - run: npm run android:build -- --target aarch64 x86_64
       - name: Sign and verify APK
